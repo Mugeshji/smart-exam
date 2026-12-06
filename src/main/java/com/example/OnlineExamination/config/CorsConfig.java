@@ -19,7 +19,10 @@ public class CorsConfig {
 
         // Allow React frontend
         configuration.setAllowedOrigins(
-                Arrays.asList("http://localhost:5173")
+                Arrays.asList(
+                        "http://localhost:5173",
+                        "https://wingora-exam.netlify.app"
+                )
         );
 
         // Allow HTTP methods
