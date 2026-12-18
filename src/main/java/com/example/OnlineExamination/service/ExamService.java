@@ -3,6 +3,8 @@ package com.example.OnlineExamination.service;
 
 import java.util.List;
 
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import com.example.OnlineExamination.dto.ExamRequest;
@@ -15,12 +17,15 @@ public class ExamService {
 
     private final ExamRepository examRepository;
 
-    // Constructor Injection
     public ExamService(ExamRepository examRepository) {
         this.examRepository = examRepository;
     }
 
     // 1. Add Exam
+    @CacheEvict(value = {
+        "allExams", "examById", "examsByTitle",
+        "examsBySubject", "examsByStatus"
+    }, allEntries = true)
     public ExamResponse addExam(ExamRequest request) {
 
         validateExamRequest(request);
@@ -45,7 +50,10 @@ public class ExamService {
     }
 
     // 2. Get All Exams
+    @Cacheable(value = "allExams")
     public List<ExamResponse> getAllExams() {
+
+        System.out.println("Fetching all exams from PostgreSQL");
 
         return examRepository.findAll()
                 .stream()
@@ -54,7 +62,10 @@ public class ExamService {
     }
 
     // 3. Get Exam By ID
+    @Cacheable(value = "examById", key = "#examId")
     public ExamResponse getExamById(Integer examId) {
+
+        System.out.println("Fetching exam from PostgreSQL: " + examId);
 
         Exam exam = examRepository.findById(examId)
                 .orElseThrow(() -> new RuntimeException("Exam not found"));
@@ -63,6 +74,7 @@ public class ExamService {
     }
 
     // 4. Get Exams By Title
+    @Cacheable(value = "examsByTitle", key = "#examTitle")
     public List<ExamResponse> getExamsByTitle(String examTitle) {
 
         return examRepository.findByExamTitle(examTitle)
@@ -72,6 +84,7 @@ public class ExamService {
     }
 
     // 5. Get Exams By Subject
+    @Cacheable(value = "examsBySubject", key = "#subject")
     public List<ExamResponse> getExamsBySubject(String subject) {
 
         return examRepository.findBySubject(subject)
@@ -81,6 +94,7 @@ public class ExamService {
     }
 
     // 6. Get Exams By Status
+    @Cacheable(value = "examsByStatus", key = "#status")
     public List<ExamResponse> getExamsByStatus(String status) {
 
         return examRepository.findByStatus(status)
@@ -90,6 +104,10 @@ public class ExamService {
     }
 
     // 7. Update Exam
+    @CacheEvict(value = {
+        "allExams", "examById", "examsByTitle",
+        "examsBySubject", "examsByStatus"
+    }, allEntries = true)
     public ExamResponse updateExam(Integer examId, ExamRequest request) {
 
         validateExamRequest(request);
@@ -117,6 +135,10 @@ public class ExamService {
     }
 
     // 8. Delete Exam
+    @CacheEvict(value = {
+        "allExams", "examById", "examsByTitle",
+        "examsBySubject", "examsByStatus"
+    }, allEntries = true)
     public void deleteExam(Integer examId) {
 
         Exam exam = examRepository.findById(examId)
@@ -131,7 +153,7 @@ public class ExamService {
         return examRepository.existsById(examId);
     }
 
-    // 10. Convert Exam Entity Into ExamResponse DTO
+    // 10. Convert Entity Into DTO
     private ExamResponse convertToResponse(Exam exam) {
 
         return new ExamResponse(

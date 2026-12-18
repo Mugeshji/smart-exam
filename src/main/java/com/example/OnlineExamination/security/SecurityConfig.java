@@ -45,7 +45,9 @@ public class SecurityConfig {
                 // Public Endpoints
                 .requestMatchers(
                     "/api/auth/register",
-                    "/api/auth/login"
+                    "/api/auth/login",
+                    "/api/redis/test"
+                    
                 ).permitAll()
 
                 // Students & Admins can read exams, questions, and exam-questions

@@ -2,13 +2,15 @@
 package com.example.OnlineExamination.service;
 
 import java.util.List;
+import java.util.Map;
 
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import com.example.OnlineExamination.entity.Exam;
 import com.example.OnlineExamination.entity.ExamQuestion;
 import com.example.OnlineExamination.entity.Question;
-
 import com.example.OnlineExamination.repository.ExamQuestionRepository;
 import com.example.OnlineExamination.repository.ExamRepository;
 import com.example.OnlineExamination.repository.QuestionRepository;
@@ -20,7 +22,6 @@ public class ExamQuestionService {
     private final ExamRepository examRepository;
     private final QuestionRepository questionRepository;
 
-    // Constructor Injection
     public ExamQuestionService(
             ExamQuestionRepository examQuestionRepository,
             ExamRepository examRepository,
@@ -32,6 +33,7 @@ public class ExamQuestionService {
     }
 
     // 1. Add Question To Exam
+    @CacheEvict(value = "examQuestions", allEntries = true)
     public ExamQuestion addQuestionToExam(
             Integer examId, Integer questionId, Integer marks) {
 
@@ -50,7 +52,8 @@ public class ExamQuestionService {
                         examId, questionId);
 
         if (alreadyExists) {
-            throw new RuntimeException("Question is already assigned to this exam");
+            throw new RuntimeException(
+                    "Question is already assigned to this exam");
         }
 
         ExamQuestion examQuestion = new ExamQuestion();
@@ -64,23 +67,47 @@ public class ExamQuestionService {
 
     // 2. Get All Exam Questions
     public List<ExamQuestion> getAllExamQuestions() {
-
         return examQuestionRepository.findAll();
     }
 
     // 3. Get Questions By Exam ID
     public List<ExamQuestion> getQuestionsByExam(Integer examId) {
-
         return examQuestionRepository.findByExamExamId(examId);
     }
 
-    // 4. Get Exams By Question ID
-    public List<ExamQuestion> getExamsByQuestion(Integer questionId) {
+    // 4. Student-Facing Exam Questions With Redis Caching
+    @Cacheable(value = "examQuestions", key = "#examId")
+    public List<Map<String, Object>> getStudentQuestionsByExam(
+            Integer examId) {
 
+        System.out.println(
+                "Fetching exam questions from PostgreSQL for exam: " + examId);
+
+        return examQuestionRepository.findByExamExamId(examId)
+                .stream()
+                .map(eq -> {
+
+                    Question q = eq.getQuestion();
+
+                    return Map.<String, Object>of(
+                            "questionId", q.getId(),
+                            "question", q.getQuestion(),
+                            "optionA", q.getOptionA(),
+                            "optionB", q.getOptionB(),
+                            "optionC", q.getOptionC(),
+                            "optionD", q.getOptionD(),
+                            "marks", eq.getMarks()
+                    );
+                })
+                .toList();
+    }
+
+    // 5. Get Exams By Question ID
+    public List<ExamQuestion> getExamsByQuestion(Integer questionId) {
         return examQuestionRepository.findByQuestionId(questionId);
     }
 
-    // 5. Get Specific Question From Exam
+    // 6. Get Specific Question From Exam
     public ExamQuestion getExamQuestion(
             Integer examId, Integer questionId) {
 
@@ -90,14 +117,16 @@ public class ExamQuestionService {
                         "Question is not assigned to this exam"));
     }
 
-    // 6. Update Question Marks
+    // 7. Update Question Marks
+    @CacheEvict(value = "examQuestions", allEntries = true)
     public ExamQuestion updateQuestionMarks(
             Integer examId, Integer questionId, Integer marks) {
 
         ExamQuestion examQuestion = getExamQuestion(examId, questionId);
 
         if (marks == null || marks <= 0) {
-            throw new RuntimeException("Marks must be greater than zero");
+            throw new RuntimeException(
+                    "Marks must be greater than zero");
         }
 
         examQuestion.setMarks(marks);
@@ -105,7 +134,8 @@ public class ExamQuestionService {
         return examQuestionRepository.save(examQuestion);
     }
 
-    // 7. Delete Question From Exam
+    // 8. Delete Question From Exam
+    @CacheEvict(value = "examQuestions", allEntries = true)
     public void removeQuestionFromExam(
             Integer examId, Integer questionId) {
 
@@ -114,7 +144,7 @@ public class ExamQuestionService {
         examQuestionRepository.delete(examQuestion);
     }
 
-    // 8. Check Whether Question Exists In Exam
+    // 9. Check Whether Question Exists In Exam
     public boolean questionExistsInExam(
             Integer examId, Integer questionId) {
 
@@ -122,7 +152,7 @@ public class ExamQuestionService {
                 .existsByExamExamIdAndQuestionId(examId, questionId);
     }
 
-    // 9. Get Total Marks Of An Exam
+    // 10. Get Total Marks Of An Exam
     public Integer getTotalQuestionMarks(Integer examId) {
 
         List<ExamQuestion> examQuestions =

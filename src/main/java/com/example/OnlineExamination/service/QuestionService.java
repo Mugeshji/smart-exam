@@ -3,6 +3,8 @@ package com.example.OnlineExamination.service;
 
 import java.util.List;
 
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 import com.example.OnlineExamination.dto.QuestionRequest;
@@ -15,12 +17,13 @@ public class QuestionService {
 
     private final QuestionRepository questionRepository;
 
-    // Constructor Injection
     public QuestionService(QuestionRepository questionRepository) {
         this.questionRepository = questionRepository;
     }
 
     // 1. Add Question
+    @CacheEvict(value = {"allQuestions", "questionById", "searchQuestions"},
+                allEntries = true)
     public QuestionResponse addQuestion(QuestionRequest request) {
 
         validateQuestionRequest(request);
@@ -40,7 +43,10 @@ public class QuestionService {
     }
 
     // 2. Get All Questions
+    @Cacheable(value = "allQuestions")
     public List<QuestionResponse> getAllQuestions() {
+
+        System.out.println("Fetching all questions from PostgreSQL");
 
         return questionRepository.findAll()
                 .stream()
@@ -49,7 +55,10 @@ public class QuestionService {
     }
 
     // 3. Get Question By ID
+    @Cacheable(value = "questionById", key = "#questionId")
     public QuestionResponse getQuestionById(Integer questionId) {
+
+        System.out.println("Fetching question from PostgreSQL: " + questionId);
 
         Question question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new RuntimeException("Question not found"));
@@ -58,6 +67,7 @@ public class QuestionService {
     }
 
     // 4. Search Questions By Text
+    @Cacheable(value = "searchQuestions", key = "#keyword")
     public List<QuestionResponse> searchQuestions(String keyword) {
 
         return questionRepository.findByQuestionContaining(keyword)
@@ -76,6 +86,8 @@ public class QuestionService {
     }
 
     // 6. Update Question
+    @CacheEvict(value = {"allQuestions", "questionById", "searchQuestions"},
+                allEntries = true)
     public QuestionResponse updateQuestion(
             Integer questionId, QuestionRequest request) {
 
@@ -97,6 +109,8 @@ public class QuestionService {
     }
 
     // 7. Delete Question
+    @CacheEvict(value = {"allQuestions", "questionById", "searchQuestions"},
+                allEntries = true)
     public void deleteQuestion(Integer questionId) {
 
         Question question = questionRepository.findById(questionId)
@@ -111,7 +125,7 @@ public class QuestionService {
         return questionRepository.existsById(questionId);
     }
 
-    // 9. Convert Question Entity Into QuestionResponse DTO
+    // 9. Convert Entity Into DTO
     private QuestionResponse convertToResponse(Question question) {
 
         return new QuestionResponse(
